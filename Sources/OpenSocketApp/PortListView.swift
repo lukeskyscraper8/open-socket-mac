@@ -7,6 +7,7 @@ struct PortListView: View {
     @ObservedObject var launchAtLogin: LaunchAtLoginManager
     @State private var showingSettings = false
     @State private var expandedIDs: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -150,6 +151,11 @@ struct PortListView: View {
                     }
 
                     if !viewModel.appPorts.isEmpty {
+                        if !viewModel.devPorts.isEmpty {
+                            Divider()
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                        }
                         Button {
                             viewModel.preferences.appsSectionExpanded.toggle()
                         } label: {
@@ -176,8 +182,12 @@ struct PortListView: View {
                     }
 
                     if !viewModel.systemPorts.isEmpty {
+                        if !viewModel.devPorts.isEmpty || !viewModel.appPorts.isEmpty {
+                            Divider()
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                        }
                         sectionHeader("System Ports (\(viewModel.systemPorts.count))")
-                            .padding(.top, 8)
                         ForEach(viewModel.systemPorts) { entry in
                             portRow(for: entry)
                         }
@@ -208,10 +218,12 @@ struct PortListView: View {
             viewModel: viewModel,
             isExpanded: expandedIDs.contains(entry.id),
             onToggleExpand: {
-                if expandedIDs.contains(entry.id) {
-                    expandedIDs.remove(entry.id)
-                } else {
-                    expandedIDs.insert(entry.id)
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                    if expandedIDs.contains(entry.id) {
+                        expandedIDs.remove(entry.id)
+                    } else {
+                        expandedIDs.insert(entry.id)
+                    }
                 }
             }
         )
@@ -391,14 +403,16 @@ private struct PortRowView: View {
                         Text(entry.displayTitle)
                             .font(.subheadline.weight(.medium))
                             .lineLimit(1)
+                            .layoutPriority(1)
                         if let branch = entry.gitBranch {
-                            Text(branch)
-                                .font(.caption2)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(Color.secondary.opacity(0.14), in: Capsule())
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            HStack(spacing: 2) {
+                                Image(systemName: "arrow.triangle.branch")
+                                    .font(.system(size: 9))
+                                Text(branch)
+                                    .font(.caption2)
+                            }
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                         }
                     }
 
@@ -602,7 +616,7 @@ private struct PortRowView: View {
     }
 
     private var inspectorView: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 4) {
             if let appName = entry.appName {
                 inspectorRow(
                     label: entry.launchedViaApp != nil ? "Launched via" : "Application",
@@ -614,7 +628,7 @@ private struct PortRowView: View {
             }
             inspectorRow(
                 label: "Endpoint",
-                value: "\(entry.addresses.joined(separator: ", ")):\(entry.port) (PID \(entry.pid), \(entry.user))"
+                value: "\(entry.addresses.joined(separator: ", ")) · \(entry.port) (PID \(entry.pid), \(entry.user))"
             )
             inspectorRow(label: "Command", value: entry.commandLine)
         }
@@ -624,14 +638,16 @@ private struct PortRowView: View {
     }
 
     private func inspectorRow(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        GridRow {
             Text(label)
-                .font(.caption2.weight(.semibold))
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
+                .gridColumnAlignment(.trailing)
             Text(value)
                 .font(.system(.caption2, design: .monospaced))
                 .textSelection(.enabled)
                 .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
