@@ -69,7 +69,7 @@ The core library (`Sources/OpenSocketCore`) runs `lsof` and `ps` behind a `Comma
 
 ## Credits
 
-Built with help from Gemini Neon and Claude.
+Built with help from Gemini Neon in Antigravity.
 
 ## Licence
 

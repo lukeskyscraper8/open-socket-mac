@@ -5,3 +5,8 @@ build/
 *.xcodeproj
 *.xcworkspace
 xcuserdata/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.agents/
