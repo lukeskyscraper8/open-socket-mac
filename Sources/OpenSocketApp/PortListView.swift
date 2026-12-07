@@ -27,6 +27,10 @@ struct PortListView: View {
             viewModel.refresh()
             launchAtLogin.refresh()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            viewModel.refresh()
+            launchAtLogin.refresh()
+        }
     }
 
     private var headerBar: some View {
