@@ -191,7 +191,7 @@ final class OpenSocketViewModel: ObservableObject {
         forceKillPendingIDs.remove(entry.id)
     }
 
-        func togglePin(_ entry: ListeningPort) {
+    func togglePin(_ entry: ListeningPort) {
         preferences.togglePin(port: entry.port)
     }
 

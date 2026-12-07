@@ -29,7 +29,7 @@ No third-party dependencies.
 ## Build and run
 
 ```sh
-git clone <this repository>
+git clone https://github.com/lukeskyscraper8/open-socket-mac.git
 cd open-socket-mac
 ./scripts/build-app.sh
 open "build/Open Socket.app"
