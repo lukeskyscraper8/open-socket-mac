@@ -37,6 +37,18 @@ open "build/Open Socket.app"
 
 The build script compiles a release binary, bundles `build/Open Socket.app`, and signs it ad hoc. Because it is not signed with a Developer ID or notarised, build it locally rather than downloading a prebuilt copy.
 
+To build a distributable `.dmg` (drag to `/Applications`) or `.pkg` installer (for example, to attach to a GitHub Release):
+
+```sh
+./scripts/build-dmg.sh
+# Or with notarisation + stapling:
+NOTARY_PROFILE="open-socket-notary" ./scripts/build-dmg.sh
+# Or as a .pkg installer:
+./scripts/build-pkg.sh
+```
+
+These output `build/Open-Socket-1.0.0.dmg` and `build/Open-Socket-1.0.0.pkg` (macOS 14.0+). If `NOTARY_PROFILE` (or `DEVELOPER_ID_INSTALLER` for `.pkg`) is unset, recipients on other Macs will need to use right-click → **Open** (or approve it in **System Settings → Privacy & Security**).
+
 ## Command line
 
 Every core capability is exposed through the `open-socket` CLI:

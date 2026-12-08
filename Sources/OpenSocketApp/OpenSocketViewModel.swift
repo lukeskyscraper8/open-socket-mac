@@ -12,6 +12,7 @@ final class OpenSocketViewModel: ObservableObject {
     @Published var statusMessage: String?
     @Published var forceKillPendingIDs: Set<String> = []
     @Published var stoppingIDs: Set<String> = []
+    @Published var showingSettings = false
 
     var preferences: PreferencesStore
     private let scanner: PortScanner

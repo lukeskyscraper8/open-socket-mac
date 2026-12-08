@@ -5,25 +5,24 @@ import SwiftUI
 struct PortListView: View {
     @ObservedObject var viewModel: OpenSocketViewModel
     @ObservedObject var launchAtLogin: LaunchAtLoginManager
-    @State private var showingSettings = false
     @State private var expandedIDs: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
             headerBar
-            Divider()
+            subtleDivider
 
-            if showingSettings {
+            if viewModel.showingSettings {
                 settingsView
             } else {
                 mainListView
             }
 
-            Divider()
+            subtleDivider
             footerBar
         }
-        .frame(width: 420)
+        .frame(width: 320)
         .onAppear {
             viewModel.refresh()
             launchAtLogin.refresh()
@@ -34,20 +33,28 @@ struct PortListView: View {
         }
     }
 
+    @ViewBuilder
+    private var subtleDivider: some View {
+        if #unavailable(macOS 26.0) {
+            Divider().opacity(0.4)
+        }
+    }
+
     private var headerBar: some View {
         VStack(spacing: 8) {
             HStack {
-                Text(showingSettings ? "Settings" : "Open Socket")
+                Text(viewModel.showingSettings ? "Settings" : "Open Socket")
                     .font(.headline)
 
                 Spacer()
 
-                if showingSettings {
+                if viewModel.showingSettings {
                     Button("Done") {
-                        showingSettings = false
+                        viewModel.showingSettings = false
                     }
-                    .buttonStyle(.bordered)
+                    .applyGlassButtonStyle(fallbackBordered: true)
                     .controlSize(.small)
+                    .keyboardShortcut(.cancelAction)
                 } else {
                     Button {
                         viewModel.refresh()
@@ -59,19 +66,22 @@ struct PortListView: View {
                             Image(systemName: "arrow.clockwise")
                         }
                     }
-                    .buttonStyle(.borderless)
+                    .applyGlassButtonStyle()
+                    .controlSize(.small)
                     .help("Refresh ports (⌘R)")
                     .accessibilityLabel("Refresh ports")
                     .keyboardShortcut("r", modifiers: .command)
                 }
             }
 
-            if !showingSettings {
+            if !viewModel.showingSettings {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                    TextField("Filter by port, app, project, or command…", text: $viewModel.searchText)
+                    TextField("Filter ports, apps, projects…", text: $viewModel.searchText)
                         .textFieldStyle(.plain)
+                        .font(.subheadline)
                     if !viewModel.searchText.isEmpty {
                         Button {
                             viewModel.searchText = ""
@@ -84,12 +94,14 @@ struct PortListView: View {
                         .accessibilityLabel("Clear filter")
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .applyGlassCapsule()
             }
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
@@ -111,7 +123,6 @@ struct PortListView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Color.orange.opacity(0.1))
-            Divider()
         } else if let status = viewModel.statusMessage {
             HStack {
                 Text(status)
@@ -121,13 +132,12 @@ struct PortListView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            Divider()
         }
 
         if !viewModel.hasAnyVisiblePorts {
             VStack(spacing: 8) {
                 Image(systemName: "network.slash")
-                    .font(.system(size: 28))
+                    .font(.system(size: 26))
                     .foregroundStyle(.tertiary)
                 Text(viewModel.searchText.isEmpty ? "No active listening ports" : "No matching ports")
                     .font(.subheadline)
@@ -139,10 +149,10 @@ struct PortListView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 36)
+            .padding(.vertical, 32)
         } else {
             FittingScrollView(maxHeight: Self.maxScrollHeight) {
-                LazyVStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     if !viewModel.devPorts.isEmpty {
                         sectionHeader("Dev Servers (\(viewModel.devPorts.count))")
                         ForEach(viewModel.devPorts) { entry in
@@ -153,6 +163,7 @@ struct PortListView: View {
                     if !viewModel.appPorts.isEmpty {
                         if !viewModel.devPorts.isEmpty {
                             Divider()
+                                .opacity(0.35)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                         }
@@ -168,7 +179,7 @@ struct PortListView: View {
                             }
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 8)
-                            .padding(.top, viewModel.devPorts.isEmpty ? 2 : 8)
+                            .padding(.top, viewModel.devPorts.isEmpty ? 2 : 6)
                             .padding(.bottom, 2)
                             .contentShape(Rectangle())
                         }
@@ -184,6 +195,7 @@ struct PortListView: View {
                     if !viewModel.systemPorts.isEmpty {
                         if !viewModel.devPorts.isEmpty || !viewModel.appPorts.isEmpty {
                             Divider()
+                                .opacity(0.35)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                         }
@@ -198,7 +210,7 @@ struct PortListView: View {
         }
     }
 
-    private static let maxScrollHeight: CGFloat = 440
+    private static let maxScrollHeight: CGFloat = 420
 
     private func systemPortsLabel(_ count: Int) -> String {
         count == 1 ? "1 system port" : "\(count) system ports"
@@ -232,9 +244,9 @@ struct PortListView: View {
     private var settingsView: some View {
         FittingScrollView(maxHeight: Self.maxScrollHeight) {
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("Show active dev port count in menu bar", isOn: $viewModel.preferences.showPortCountInMenuBar)
+                Toggle("Show dev port count in menu bar", isOn: $viewModel.preferences.showPortCountInMenuBar)
 
-                Divider()
+                Divider().opacity(0.4)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle(
@@ -256,7 +268,7 @@ struct PortListView: View {
                     }
                 }
 
-                Divider()
+                Divider().opacity(0.4)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hidden Apps & Processes")
@@ -271,18 +283,19 @@ struct PortListView: View {
                             HStack {
                                 Text(name)
                                     .font(.body)
+                                    .lineLimit(1)
                                 Spacer()
                                 Button("Restore") {
                                     viewModel.unhideProcess(name)
                                 }
-                                .buttonStyle(.bordered)
+                                .applyGlassButtonStyle(fallbackBordered: true)
                                 .controlSize(.small)
                             }
                         }
                     }
                 }
 
-                Divider()
+                Divider().opacity(0.4)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hidden Ports")
@@ -301,7 +314,7 @@ struct PortListView: View {
                                 Button("Restore") {
                                     viewModel.unhidePort(port)
                                 }
-                                .buttonStyle(.bordered)
+                                .applyGlassButtonStyle(fallbackBordered: true)
                                 .controlSize(.small)
                             }
                         }
@@ -315,7 +328,7 @@ struct PortListView: View {
 
     private var footerBar: some View {
         HStack(spacing: 10) {
-            if !showingSettings {
+            if !viewModel.showingSettings {
                 Toggle(isOn: $viewModel.preferences.showSystemPorts) {
                     Text("System (\(viewModel.systemPortCount))")
                         .font(.caption)
@@ -325,24 +338,28 @@ struct PortListView: View {
 
             Spacer()
 
-            Button {
-                showingSettings.toggle()
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .buttonStyle(.borderless)
-            .help("Settings")
-            .accessibilityLabel("Settings")
+            GlassControlGroup {
+                Button {
+                    viewModel.showingSettings.toggle()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .applyGlassButtonStyle()
+                .controlSize(.small)
+                .help("Settings")
+                .accessibilityLabel("Settings")
 
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
+                Button {
+                    NSApplication.shared.terminate(nil)
+                } label: {
+                    Image(systemName: "power")
+                }
+                .applyGlassButtonStyle()
+                .controlSize(.small)
+                .help("Quit Open Socket (⌘Q)")
+                .accessibilityLabel("Quit Open Socket")
+                .keyboardShortcut("q", modifiers: .command)
             }
-            .buttonStyle(.borderless)
-            .help("Quit Open Socket (⌘Q)")
-            .accessibilityLabel("Quit Open Socket")
-            .keyboardShortcut("q", modifiers: .command)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -363,7 +380,7 @@ private struct PortRowView: View {
         case stopGroup
     }
 
-    /// Open and Copy appear on hover, and also when the row is expanded or has keyboard focus.
+    /// Stop appears on hover, and also when the row is expanded or has keyboard focus.
     private var showsQuickActions: Bool {
         isHovered || isExpanded || isTitleFocused
     }
@@ -382,19 +399,18 @@ private struct PortRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 Text(String(entry.port))
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(entry.isSystemProcess ? .secondary : .primary)
                     .lineLimit(1)
-                    .frame(width: 52, alignment: .trailing)
+                    .frame(width: 44, alignment: .trailing)
                     .accessibilityHidden(true)
 
                 appIconView
 
                 Button(action: onToggleExpand) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         if isPinned {
                             Image(systemName: "pin.fill")
                                 .font(.caption2)
@@ -403,123 +419,84 @@ private struct PortRowView: View {
                         Text(entry.displayTitle)
                             .font(.subheadline.weight(.medium))
                             .lineLimit(1)
-                            .layoutPriority(1)
-                        if let branch = entry.gitBranch {
-                            HStack(spacing: 2) {
-                                Image(systemName: "arrow.triangle.branch")
-                                    .font(.system(size: 9))
-                                Text(branch)
-                                    .font(.caption2)
-                            }
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        }
                     }
-
-                    Text(entry.displaySubtitle)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .focused($isTitleFocused)
                 .accessibilityLabel("\(entry.displayTitle), port \(entry.port)")
                 .accessibilityHint(isExpanded ? "Hides details" : "Shows details")
 
-                Spacer(minLength: 4)
-
                 HStack(spacing: 4) {
-                        if showsQuickActions {
-                            Button {
-                                viewModel.openInBrowser(entry)
-                            } label: {
-                                Image(systemName: "safari")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Open http://localhost:\(entry.port)")
-                            .accessibilityLabel("Open in browser")
-
-                            Button {
-                                viewModel.copyURL(entry)
-                            } label: {
-                                Image(systemName: "doc.on.doc")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Copy URL")
-                            .accessibilityLabel("Copy URL")
-                        }
-
-                        if entry.isOwnedByCurrentUser {
-                            Button {
-                                viewModel.stopPort(entry)
-                            } label: {
-                                if isStopping {
-                                    ProgressView()
-                                        .controlSize(.mini)
-                                } else {
-                                    Image(systemName: "stop.circle")
-                                        .foregroundStyle(.red)
-                                }
-                            }
-                            .buttonStyle(.borderless)
-                            .disabled(isStopping)
-                            .help("Stop process (SIGTERM)")
-                            .accessibilityLabel("Stop process")
-                        }
-
-                        Menu {
-                            Button(isExpanded ? "Hide Details" : "Show Details") {
-                                onToggleExpand()
-                            }
-                            Button("Open in Browser") {
-                                viewModel.openInBrowser(entry)
-                            }
-                            Button("Copy URL") {
-                                viewModel.copyURL(entry)
-                            }
-                            Button("Copy PID") {
-                                viewModel.copyPID(entry)
-                            }
-                            Button("Copy Command") {
-                                viewModel.copyCommand(entry)
-                            }
-                            if (entry.workingDirectory != nil && entry.workingDirectory != "/") || entry.appBundlePath != nil {
-                                Button("Reveal in Finder") {
-                                    viewModel.revealInFinder(entry)
-                                }
-                            }
-                            Divider()
-                            Button(isPinned ? "Unpin Port" : "Pin Port") {
-                                viewModel.togglePin(entry)
-                            }
-                            Button("Hide \(entry.displayTitle)") {
-                                viewModel.hideProcess(entry)
-                            }
-                            Button("Hide Port :\(entry.port)") {
-                                viewModel.hidePort(entry)
-                            }
-                            if entry.isOwnedByCurrentUser {
-                                Divider()
-                                if entry.canStopProcessGroup {
-                                    Button("Stop Process Group…", role: .destructive) {
-                                        pendingAction = .stopGroup
-                                    }
-                                }
-                                Button("Force Kill (SIGKILL)…", role: .destructive) {
-                                    pendingAction = .forceKill
-                                }
-                            }
+                    if showsQuickActions && entry.isOwnedByCurrentUser {
+                        Button {
+                            viewModel.stopPort(entry)
                         } label: {
-                            Image(systemName: "ellipsis.circle")
+                            if isStopping {
+                                ProgressView()
+                                    .controlSize(.mini)
+                            } else {
+                                Image(systemName: "stop.circle")
+                                    .foregroundStyle(.red)
+                            }
                         }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .help("More actions")
-                        .accessibilityLabel("More actions")
+                        .buttonStyle(.borderless)
+                        .disabled(isStopping)
+                        .help("Stop process (SIGTERM)")
+                        .accessibilityLabel("Stop process")
+                    }
+
+                    Menu {
+                        Button(isExpanded ? "Hide Details" : "Show Details") {
+                            onToggleExpand()
+                        }
+                        Button("Open in Browser") {
+                            viewModel.openInBrowser(entry)
+                        }
+                        Button("Copy URL") {
+                            viewModel.copyURL(entry)
+                        }
+                        Button("Copy PID") {
+                            viewModel.copyPID(entry)
+                        }
+                        Button("Copy Command") {
+                            viewModel.copyCommand(entry)
+                        }
+                        if (entry.workingDirectory != nil && entry.workingDirectory != "/") || entry.appBundlePath != nil {
+                            Button("Reveal in Finder") {
+                                viewModel.revealInFinder(entry)
+                            }
+                        }
+                        Divider()
+                        Button(isPinned ? "Unpin Port" : "Pin Port") {
+                            viewModel.togglePin(entry)
+                        }
+                        Button("Hide \(entry.displayTitle)") {
+                            viewModel.hideProcess(entry)
+                        }
+                        Button("Hide Port :\(entry.port)") {
+                            viewModel.hidePort(entry)
+                        }
+                        if entry.isOwnedByCurrentUser {
+                            Divider()
+                            if entry.canStopProcessGroup {
+                                Button("Stop Process Group…", role: .destructive) {
+                                    pendingAction = .stopGroup
+                                }
+                            }
+                            Button("Force Kill (SIGKILL)…", role: .destructive) {
+                                pendingAction = .forceKill
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More actions")
+                    .accessibilityLabel("More actions")
                 }
             }
             .padding(.horizontal, 8)
@@ -529,13 +506,15 @@ private struct PortRowView: View {
 
             if isExpanded {
                 inspectorView
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 8)
                     .padding(.bottom, 8)
             }
         }
         .background(
-            (isHovered || isExpanded) ? Color(nsColor: .selectedContentBackgroundColor).opacity(0.12) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 7)
+            isExpanded
+                ? Color.primary.opacity(0.08)
+                : (isHovered ? Color.primary.opacity(0.05) : Color.clear),
+            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
         )
         .onHover { hovering in
             isHovered = hovering
@@ -578,21 +557,27 @@ private struct PortRowView: View {
         onCancel: @escaping () -> Void,
         onConfirm: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.caption)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button("Cancel", action: onCancel)
-                .controlSize(.small)
-                .keyboardShortcut(.cancelAction)
-            Button(actionTitle, role: .destructive, action: onConfirm)
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-                .controlSize(.small)
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 6) {
+                Button("Cancel", action: onCancel)
+                    .applyGlassButtonStyle(fallbackBordered: true)
+                    .controlSize(.small)
+                    .keyboardShortcut(.cancelAction)
+                Button(actionTitle, role: .destructive, action: onConfirm)
+                    .applyGlassProminentButtonStyle()
+                    .tint(.red)
+                    .controlSize(.small)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 8)
@@ -606,35 +591,97 @@ private struct PortRowView: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: bundlePath))
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 18, height: 18)
+                .frame(width: 16, height: 16)
         } else {
             Image(systemName: entry.isSystemProcess ? "gearshape.2" : "terminal")
-                .font(.system(size: 13))
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-                .frame(width: 18, height: 18)
+                .frame(width: 16, height: 16)
         }
     }
 
     private var inspectorView: some View {
-        Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 4) {
-            if let appName = entry.appName {
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .topLeading, horizontalSpacing: 8, verticalSpacing: 4) {
+                if !entry.displaySubtitle.isEmpty && entry.displaySubtitle != entry.displayTitle {
+                    inspectorRow(label: "Details", value: entry.displaySubtitle)
+                }
+                if let branch = entry.gitBranch {
+                    GridRow {
+                        Text("Branch")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .gridColumnAlignment(.trailing)
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.triangle.branch")
+                                .font(.system(size: 9))
+                            Text(branch)
+                                .font(.system(.caption2, design: .monospaced))
+                                .textSelection(.enabled)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if let appName = entry.appName {
+                    inspectorRow(
+                        label: entry.launchedViaApp != nil ? "Launched via" : "Application",
+                        value: appName
+                    )
+                }
+                if let cwd = entry.workingDirectory, !cwd.isEmpty {
+                    inspectorRow(label: "Directory", value: cwd)
+                }
                 inspectorRow(
-                    label: entry.launchedViaApp != nil ? "Launched via" : "Application",
-                    value: appName
+                    label: "Endpoint",
+                    value: "\(entry.addresses.joined(separator: ", ")) · :\(entry.port) · PID \(entry.pid) (\(entry.user))"
                 )
+                inspectorRow(label: "Command", value: entry.commandLine)
             }
-            if let cwd = entry.workingDirectory, !cwd.isEmpty {
-                inspectorRow(label: "Directory", value: cwd)
+
+            GlassControlGroup {
+                Button {
+                    viewModel.openInBrowser(entry)
+                } label: {
+                    Label("Open", systemImage: "safari")
+                }
+                .applyGlassButtonStyle(fallbackBordered: true)
+                .controlSize(.small)
+
+                Button {
+                    viewModel.copyURL(entry)
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+                .applyGlassButtonStyle(fallbackBordered: true)
+                .controlSize(.small)
+
+                if (entry.workingDirectory != nil && entry.workingDirectory != "/") || entry.appBundlePath != nil {
+                    Button {
+                        viewModel.revealInFinder(entry)
+                    } label: {
+                        Label("Finder", systemImage: "folder")
+                    }
+                    .applyGlassButtonStyle(fallbackBordered: true)
+                    .controlSize(.small)
+                }
+
+                if entry.isOwnedByCurrentUser {
+                    Button {
+                        viewModel.stopPort(entry)
+                    } label: {
+                        Label("Stop", systemImage: "stop.circle")
+                    }
+                    .applyGlassButtonStyle(fallbackBordered: true)
+                    .tint(.red)
+                    .controlSize(.small)
+                    .disabled(isStopping)
+                }
             }
-            inspectorRow(
-                label: "Endpoint",
-                value: "\(entry.addresses.joined(separator: ", ")) · \(entry.port) (PID \(entry.pid), \(entry.user))"
-            )
-            inspectorRow(label: "Command", value: entry.commandLine)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func inspectorRow(label: String, value: String) -> some View {
@@ -652,8 +699,8 @@ private struct PortRowView: View {
     }
 }
 
-/// A scroll view that is only as tall as its content, up to `maxHeight`, so the
-/// popover fits short lists instead of leaving empty space.
+/// A scroll view that sizes itself to its content up to `maxHeight`, so the popover
+/// fits short lists and collapses cleanly without leaving empty space.
 private struct FittingScrollView<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder let content: Content
@@ -668,6 +715,65 @@ private struct FittingScrollView<Content: View>: View {
                     contentHeight = height
                 }
         }
+        .applySoftScrollEdgeEffect()
         .frame(height: min(max(contentHeight, 1), maxHeight))
+    }
+}
+
+private struct GlassControlGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    content
+                }
+            }
+        } else {
+            HStack(spacing: 6) {
+                content
+            }
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func applyGlassCapsule() -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            background(.quaternary, in: Capsule())
+        }
+    }
+
+    @ViewBuilder
+    func applyGlassButtonStyle(fallbackBordered: Bool = false) -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glass)
+        } else if fallbackBordered {
+            buttonStyle(.bordered)
+        } else {
+            buttonStyle(.borderless)
+        }
+    }
+
+    @ViewBuilder
+    func applyGlassProminentButtonStyle() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+    }
+
+    @ViewBuilder
+    func applySoftScrollEdgeEffect() -> some View {
+        if #available(macOS 26.0, *) {
+            scrollEdgeEffectStyle(.soft, for: .vertical)
+        } else {
+            self
+        }
     }
 }

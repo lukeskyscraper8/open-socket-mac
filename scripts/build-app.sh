@@ -56,7 +56,11 @@ cat > "${CONTENTS_DIR}/Info.plist" <<EOF
 </plist>
 EOF
 
-codesign --force --sign - --identifier "${BUNDLE_ID}" "${APP_DIR}"
+if [ -n "${DEVELOPER_ID_APP:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "${DEVELOPER_ID_APP}" --identifier "${BUNDLE_ID}" "${APP_DIR}"
+else
+    codesign --force --sign - --identifier "${BUNDLE_ID}" "${APP_DIR}"
+fi
 codesign --verify --strict "${APP_DIR}"
 
 echo "Built and signed ${APP_DIR}"
