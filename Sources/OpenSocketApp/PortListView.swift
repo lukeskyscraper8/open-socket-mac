@@ -724,6 +724,7 @@ private struct GlassControlGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
+#if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
@@ -735,21 +736,31 @@ private struct GlassControlGroup<Content: View>: View {
                 content
             }
         }
+#else
+        HStack(spacing: 6) {
+            content
+        }
+#endif
     }
 }
 
 private extension View {
     @ViewBuilder
     func applyGlassCapsule() -> some View {
+#if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             glassEffect(.regular.interactive(), in: .capsule)
         } else {
             background(.quaternary, in: Capsule())
         }
+#else
+        background(.quaternary, in: Capsule())
+#endif
     }
 
     @ViewBuilder
     func applyGlassButtonStyle(fallbackBordered: Bool = false) -> some View {
+#if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             buttonStyle(.glass)
         } else if fallbackBordered {
@@ -757,23 +768,38 @@ private extension View {
         } else {
             buttonStyle(.borderless)
         }
+#else
+        if fallbackBordered {
+            buttonStyle(.bordered)
+        } else {
+            buttonStyle(.borderless)
+        }
+#endif
     }
 
     @ViewBuilder
     func applyGlassProminentButtonStyle() -> some View {
+#if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             buttonStyle(.glassProminent)
         } else {
             buttonStyle(.borderedProminent)
         }
+#else
+        buttonStyle(.borderedProminent)
+#endif
     }
 
     @ViewBuilder
     func applySoftScrollEdgeEffect() -> some View {
+#if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             scrollEdgeEffectStyle(.soft, for: .vertical)
         } else {
             self
         }
+#else
+        self
+#endif
     }
 }
